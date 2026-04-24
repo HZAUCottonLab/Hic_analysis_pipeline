@@ -1,0 +1,276 @@
+# =============================================================================
+# Plant Hi-C Analysis Pipeline Configuration
+# Author: HiC Analysis Team
+# Date: 2026-04-22
+#
+# PORTABILITY: All paths are relative to the Snakefile directory by default.
+#   - biosoft/    : software installations (HiC-Pro, cworld-dekker, 3DNetMod, ...)
+#   - genome/     : reference genome data (fasta, bowtie2 index, digest bed, ...)
+#   - results/    : analysis outputs (relative to where snakemake is run)
+#
+# USAGE:
+#   1. Place your data files in input_files/ (see README for required files)
+#   2. Edit this config.yaml (especially genome and input_files paths)
+#   3. Run: ./setup.sh --all    # install software to biosoft/
+#   4. Run: snakemake -s Snakefile --configfile config/config.yaml
+#
+# ADVANCED: Use --prefix on setup.sh to install software to a custom location.
+# =============================================================================
+
+# =============================================================================
+# Global Settings
+# =============================================================================
+
+project_name: "Plant_HiC_Analysis"
+outdir: "results"                           # relative to snakemake CWD
+workdir: "."
+samples_file: "config/samples.csv"
+
+# =============================================================================
+# Input Files
+# =============================================================================
+# All Hi-C data files and reference genomes should be placed under input_files/.
+# See README for the required file layout.
+#
+# HiC文库（FASTQ）：
+#   input_files/hic/
+#   ├── L158A_20D/
+#   │   ├── L158A_20D_R1.fastq.gz
+#   │   └── L158A_20D_R2.fastq.gz
+#   └── L021A_20D/
+#       ├── L021A_20D_R1.fastq.gz
+#       └── L021A_20D_R2.fastq.gz
+#
+# 参考基因组：
+#   input_files/genome/L128/
+#   ├── L128.chr.fa              # 基因组FASTA（如果已有bowtie2_index可跳过）
+#   └── L128.gff3               # 基因注释（用于compartment annotation）
+#
+# 可选：已有文件则不必重复生成
+#   input_files/genome/L128/
+#   ├── L128.chr.fa.fai          # FASTA索引（由samtools faidx生成）
+#   ├── L128.chr.size            # 染色体大小（由samtools faidx生成）
+#   ├── L128_dpnii.bed          # 酶切片段BED（由pipeline自动生成）
+#   └── bowtie2/                 # Bowtie2索引（由pipeline自动生成）
+#       └── L128.*.bt2
+input_files:
+  root: "input_files"                        # input_files根目录（相对于Snakefile）
+  hic_dir: "input_files/hic"               # HiC文库根目录
+  genome_dir: "input_files/genome"          # 基因组数据根目录
+
+# =============================================================================
+# Genome Configuration
+# =============================================================================
+# All paths relative to Snakefile directory by default.
+# To use an existing bowtie2 index elsewhere, set custom_bowtie2_index below.
+genome:
+  name: "L128"
+  species: "plant"                           # plant | animal | other
+  fasta: "input_files/genome/L128/L128.chr.fa"
+  fai: "input_files/genome/L128/L128.chr.fa.fai"
+  sizes: "input_files/genome/L128/L128.chr.size"
+  gff3: "input_files/genome/L128/L128.gff3"
+  # bowtie2_index: 由pipeline根据fasta自动生成到 input_files/genome/L128/bowtie2/
+  # 如需使用已有索引，取消下面这行注释并填入绝对路径：
+  # custom_bowtie2_index: "/path/to/your/bowtie2/index/L128"
+  bowtie2_index: "input_files/genome/L128/bowtie2/L128"
+  digest_bed: "input_files/genome/L128/L128_dpnii.bed"
+  restriction_enzyme: "dpnii"              # dpnii | hindiii | mboi | ecorv | ncoi
+  ligation_site: "GATCGATC"
+
+# =============================================================================
+# Resolution Configuration
+# =============================================================================
+
+resolutions:
+  hicpro: [2000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000]
+  compartment: [100000]
+  tad: [20000, 4000]
+  loop: [4000]
+
+# =============================================================================
+# Thread Configuration
+# =============================================================================
+
+threads:
+  default: 4
+
+  # ---- Genome Preparation ----------------------------------------------------
+  bowtie2_index: 36
+  digest_genome: 4
+  chrom_sizes: 2
+
+  # ---- HiC-Pro Pipeline ------------------------------------------------------
+  hicpro_config_generator: 4
+  hicpro_mapping: 36
+  hicpro_building: 8
+  hicpro_ice: 16
+
+  # ---- Cooler Conversion ------------------------------------------------------
+  cooler_cload: 16
+  cooler_zoomify: 10
+  cooler_balance: 16
+
+  # ---- A/B Compartment -------------------------------------------------------
+  compartment_loess: 8
+  compartment_eigen: 8
+  compartment_annotation: 4
+
+  # ---- TAD Detection ---------------------------------------------------------
+  tad_3dnetmod: 16
+
+  # ---- Loop Detection --------------------------------------------------------
+  loop_mustache: 16
+
+  # ---- Resolution Evaluation -------------------------------------------------
+  resolution_calc: 40
+
+  # ---- APA/ATA Analysis ------------------------------------------------------
+  apa_ata: 8
+
+  # ---- Comparison Analysis ---------------------------------------------------
+  compartment_compare: 8
+  diff_loop: 8
+
+# =============================================================================
+# Module Switch Configuration
+# =============================================================================
+
+modules:
+  # ---- Genome Preparation ----------------------------------------------------
+  # 从 input_files/genome/ 的 FASTA 文件自动生成索引和酶切图谱
+  genome_prep:
+    enable: true
+    steps: [bowtie2_index, digest_genome, chrom_sizes]
+
+  # ---- HiC-Pro Pipeline -------------------------------------------------------
+  hicpro:
+    enable: true
+    steps: [all]
+
+  # ---- Cooler Conversion ------------------------------------------------------
+  cooler:
+    enable: true
+    steps: [all]
+
+  # ---- A/B Compartment -------------------------------------------------------
+  # 与 TAD、Loop 并行执行
+  compartment:
+    enable: true
+    resolution: [100000]
+
+  # ---- TAD Detection ---------------------------------------------------------
+  # 与 Compartment、Loop 并行执行
+  tad:
+    enable: true
+    resolution: [20000, 4000]
+
+  # ---- Loop Detection --------------------------------------------------------
+  # 与 Compartment、TAD 并行执行
+  loop:
+    enable: true
+    resolution: [4000]
+
+  # ---- Resolution Evaluation -------------------------------------------------
+  resolution_eval:
+    enable: true
+
+  # ---- APA/ATA Analysis ------------------------------------------------------
+  apa_ata:
+    enable: false
+
+  # ---- Compartment 比较 ------------------------------------------------------
+  # 需在 comparison.compartment.reference_sample 中指定对照样本
+  compartment_compare:
+    enable: false
+
+  # ---- 差异 Loop 分析 --------------------------------------------------------
+  # 需在 comparison.loop.sample_pairs 中指定比较对
+  diff_loop:
+    enable: false
+
+# =============================================================================
+# Comparison Configuration
+# =============================================================================
+# 用于样本间差异分析。不设置（null/false）则不执行比较模块。
+
+comparison:
+  # ---- Compartment 比较 -------------------------------------------------------
+  compartment:
+    # 启用：设为 true，并指定 reference_sample
+    enable: false
+    reference_sample: null                   # e.g. "L158A_20D"
+    resolution: [100000]
+
+  # ---- 差异 Loop 分析 --------------------------------------------------------
+  loop:
+    # 启用：设为 true，并在 sample_pairs 中添加比较对
+    enable: false
+    # 比较对格式：[条件1样本, 条件2样本]
+    sample_pairs: []                        # e.g. [["L158A_20D", "L021A_20D"]]
+    p_value_threshold: 0.05
+    log2_fc_threshold: 1.0
+
+# =============================================================================
+# HiC-Pro Configuration
+# =============================================================================
+
+hicpro:
+  install_path: "biosoft"                  # relative to Snakefile directory
+  version: "v3.1.0"
+  min_insert_size: 0
+  max_insert_size: 2000
+  min_restriction_fragment_size: 0
+  max_restriction_fragment_size: 25000
+  tag_length: 40
+  nthreads: 36
+  bowtie2_options: "--very-sensitive"
+  ice_options:
+    --max_iter: 100
+    --eps: 0.1
+    --min_nnz: 10
+    --remove-all-zeros: true
+
+# =============================================================================
+# Cooler Configuration
+# =============================================================================
+
+cooler:
+  balance: true
+  chroms: null
+
+# =============================================================================
+# CWorld Configuration
+# =============================================================================
+
+cworld:
+  install_path: "biosoft"                  # relative to Snakefile directory
+  perl_path: "biosoft/cworld-dekker/scripts/perl"
+  python_path: "biosoft/cworld-dekker/scripts/python"
+  python_env: "hic_env"
+  loess_span: 0.2
+  output_format: "tab"
+
+# =============================================================================
+# 3DNetMod Configuration
+# =============================================================================
+
+tdnetmod:
+  install_path: "biosoft"                  # relative to Snakefile directory
+  script_path: "biosoft/3DNetMod/3dnetmod_method_v1.0_10_06_17/python3_3dnetmod"
+  resolution: "auto"
+  chromosome_list: null
+  distance_threshold: 1500000
+  detect_resolution: 5000
+  genome_size_file: null
+
+# =============================================================================
+# Mustache Configuration
+# =============================================================================
+
+mustache:
+  resolution: 4000
+  search_resolution: 10000
+  p_value_threshold: 0.75
+  peak_width: 4
+  max_distance: 2000000

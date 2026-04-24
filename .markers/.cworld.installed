@@ -1,0 +1,6 @@
+# setup.sh | 2026-04-23T13:57:33+08:00 | cworld
+CWORLD_VERSION=master
+CWORLD_INSTALL_PATH=/share/home/yjwang25/HiC_analysis_pipeline/biosoft
+CWORLD_DIR=/share/home/yjwang25/HiC_analysis_pipeline/biosoft/cworld-dekker
+PERL5LIB_DIR=/share/home/yjwang25/HiC_analysis_pipeline/biosoft
+CREATED=2026-04-23T13:57:33+08:00

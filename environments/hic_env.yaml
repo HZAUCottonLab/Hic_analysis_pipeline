@@ -1,0 +1,52 @@
+# =============================================================================
+# Unified Hi-C Analysis Conda Environment
+# Consolidates: cooler, cooltools, mustache, samtools, bowtie2, HiC-Pro dependencies
+#
+# NOTE: HiC-Pro itself is NOT a conda package.
+# It is installed at: {output_prefix}/biosoft/HiC-Pro-VERSION/
+# After activating this env, add to PATH:
+#   export PATH={output_prefix}/biosoft/HiC-Pro-VERSION/bin:$PATH
+# =============================================================================
+
+name: hic_env
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - python=3.10
+  # ---- HiC-Pro dependencies ----
+  - r-base>=4.0
+  - r-ggplot2>=3.3.5
+  - r-rcolorbrewer>=1.1
+  - r-gridbase>=0.4
+  - iced=0.5.10
+  - pysam>=0.21
+  - bx-python>=0.8.8
+  # ---- HiC data tools ----
+  - cooler=0.10.4
+  - cooltools=0.7.1
+  # ---- general bioinformatics ----
+  - samtools=1.21
+  - bowtie2=2.5.5
+  - bedtools=2.31
+  - htslib=1.21
+  # ---- data analysis ----
+  - h5py>=3.10
+  - numpy>=1.23
+  - scipy>=1.10
+  - pandas>=2.0
+  - matplotlib>=3.7
+  - seaborn>=0.12
+  - statsmodels>=0.14
+  - bioframe>=0.6
+  - networkx>=3.0
+  - scikit-learn>=1.3
+  - biopython>=1.78
+  - pip
+  - pip:
+    - mustache-hic>=0.1.6
+    - hic-straw>=0.0.5
+  # ---- Perl tools (required by cworld-dekker perl module build) ----
+  - perl>=5.26
+  - perl-module-build

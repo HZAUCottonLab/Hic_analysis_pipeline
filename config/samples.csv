@@ -1,0 +1,3 @@
+sample,replicate,fastq_dir,read1_suffix,read2_suffix,sequencing_type,description
+L158A_20D,L158A_20D,input_files/hic/L158A_20D,L158A_20D_R1.fastq.gz,L158A_20D_R2.fastq.gz,PE,L158A 20D fiber-seq sample
+L021A_20D,L021A_20D,input_files/hic/L021A_20D,L021A_20D_R1.fastq.gz,L021A_20D_R2.fastq.gz,PE,L021A 20D fiber-seq sample
